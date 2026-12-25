@@ -7,6 +7,7 @@ import type { DownloadRepository } from '@src/core/storage/repository';
 
 export class QueueManager {
   private processing = false;
+  private processAgain = false;
 
   constructor(
     private readonly repo: DownloadRepository,
@@ -41,16 +42,22 @@ export class QueueManager {
   }
 
   async process(): Promise<void> {
-    if (this.processing) return;
+    if (this.processing) {
+      this.processAgain = true;
+      return;
+    }
     this.processing = true;
     try {
-      const settings = await this.repo.getSettings();
-      const active = (await this.repo.listDownloads()).filter((item) =>
-        ['starting', 'downloading', 'paused'].includes(item.status),
-      ).length;
-      const slots = Math.max(0, settings.maxConcurrentDownloads - active);
-      const queued = (await this.repo.listQueue()).slice(0, slots);
-      await Promise.all(queued.map((queueItem) => this.startQueued(queueItem, settings)));
+      do {
+        this.processAgain = false;
+        const settings = await this.repo.getSettings();
+        const active = (await this.repo.listDownloads()).filter((item) =>
+          ['starting', 'downloading'].includes(item.status),
+        ).length;
+        const slots = Math.max(0, settings.maxConcurrentDownloads - active);
+        const queued = (await this.repo.listQueue()).slice(0, slots);
+        await Promise.all(queued.map((queueItem) => this.startQueued(queueItem, settings)));
+      } while (this.processAgain);
     } finally {
       this.processing = false;
     }
@@ -73,14 +80,12 @@ export class QueueManager {
         filename: queueItem.filename,
         saveAs: settings.defaultDownloadBehavior === 'ask',
       });
-      await this.repo.removeDownload(item.id);
-      await this.repo.removeQueueItem(queueItem.id);
-      await this.repo.saveDownload(result.item);
+      await this.repo.replaceQueuedWithStarted(item.id, result.item);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The download could not be started.';
       await this.repo.saveDownload({
         ...item,
-        status: 'interrupted',
+        status: 'failed',
         error: { code: 'START_FAILED', message, occurredAt: Date.now(), retryable: true },
         updatedAt: Date.now(),
       });

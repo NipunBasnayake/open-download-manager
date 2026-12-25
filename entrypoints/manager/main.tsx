@@ -6,7 +6,7 @@ import { AppShell } from '@src/components/layout/app-shell';
 import { Button } from '@src/components/ui/button';
 import { Input } from '@src/components/ui/input';
 import { DownloadRow } from '@src/components/downloads/download-row';
-import { useDownloadStore } from '@src/stores/download-store';
+import { subscribeToDownloadUpdates, useDownloadStore } from '@src/stores/download-store';
 import { sendMessage } from '@src/core/messaging/client';
 import { applyTheme } from '@src/utils/theme';
 import '@src/styles/global.css';
@@ -16,7 +16,8 @@ const filters = [
   ['active', 'Active'],
   ['queued', 'Queued'],
   ['complete', 'Completed'],
-  ['interrupted', 'Failed'],
+  ['interrupted', 'Interrupted'],
+  ['failed', 'Failed'],
 ] as const;
 
 function Manager() {
@@ -27,6 +28,7 @@ function Manager() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useEffect(() => subscribeToDownloadUpdates(refresh), [refresh]);
   useEffect(() => {
     void sendMessage<
       { ok: true; settings: { theme: 'system' | 'light' | 'dark' } } | { ok: false; error: string }

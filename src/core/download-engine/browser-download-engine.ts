@@ -22,7 +22,7 @@ export interface BrowserDownloadsApi {
   pause(id: number): Promise<void>;
   resume(id: number): Promise<void>;
   cancel(id: number): Promise<void>;
-  search(query: { id: number }): Promise<BrowserDownloadRecord[]>;
+  search(query: { id?: number }): Promise<BrowserDownloadRecord[]>;
 }
 
 export class BrowserDownloadEngine implements DownloadEngine {
@@ -80,7 +80,9 @@ export class BrowserDownloadEngine implements DownloadEngine {
   }
 
   list(): Promise<DownloadItem[]> {
-    return Promise.resolve([]);
+    return this.downloads
+      .search({})
+      .then((records) => records.map((record) => this.normalize(record)));
   }
 
   normalize(record: BrowserDownloadRecord): DownloadItem {
@@ -94,7 +96,9 @@ export class BrowserDownloadEngine implements DownloadEngine {
       : record.state === 'complete'
         ? 'complete'
         : record.state === 'interrupted'
-          ? 'interrupted'
+          ? isCancellationError(record.error)
+            ? 'cancelled'
+            : 'interrupted'
           : 'downloading';
     return {
       id: `browser-${record.id}`,
@@ -127,6 +131,10 @@ export class BrowserDownloadEngine implements DownloadEngine {
         : {}),
     };
   }
+}
+
+function isCancellationError(error?: string): boolean {
+  return error !== undefined && /user[_ -]?cancell?ed/i.test(error);
 }
 
 function formatBrowserError(error: string): string {

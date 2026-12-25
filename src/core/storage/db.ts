@@ -13,6 +13,11 @@ export class DownloadDatabase extends Dexie {
       queue: 'id, createdAt, nextAttemptAt',
       settings: 'id',
     });
+    this.version(2).stores({
+      downloads: 'id, browserDownloadId, status, category, createdAt, updatedAt',
+      queue: 'id, createdAt, nextAttemptAt',
+      settings: 'id',
+    });
   }
 }
 

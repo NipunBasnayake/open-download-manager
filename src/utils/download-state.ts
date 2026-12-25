@@ -2,11 +2,12 @@
 
 const transitions: Record<DownloadStatus, DownloadStatus[]> = {
   queued: ['starting', 'cancelled'],
-  starting: ['downloading', 'interrupted', 'cancelled'],
-  downloading: ['paused', 'complete', 'interrupted', 'cancelled'],
+  starting: ['downloading', 'complete', 'interrupted', 'failed', 'cancelled'],
+  downloading: ['paused', 'complete', 'interrupted', 'failed', 'cancelled'],
   paused: ['downloading', 'cancelled', 'interrupted'],
   complete: [],
   interrupted: ['queued', 'starting', 'cancelled'],
+  failed: ['queued', 'starting', 'cancelled'],
   cancelled: ['queued'],
 };
 
@@ -33,7 +34,7 @@ export function transitionDownload(
 }
 
 export function retryDownload(item: DownloadItem): DownloadItem {
-  if (!['interrupted', 'cancelled'].includes(item.status))
-    throw new Error('Only interrupted or cancelled downloads can be retried.');
+  if (!['interrupted', 'failed', 'cancelled'].includes(item.status))
+    throw new Error('Only interrupted, failed, or cancelled downloads can be retried.');
   return transitionDownload({ ...item, error: undefined }, 'queued');
 }

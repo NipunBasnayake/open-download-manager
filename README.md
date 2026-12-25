@@ -31,6 +31,8 @@ WXT 0.21, React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, Zustand 5, Dexie 4, 
 - Google Chrome and Microsoft Edge through Manifest V3.
 - Mozilla Firefox through WXT's Manifest V2 compatibility target.
 
+Firefox MV3 can be generated for experiments with `npm run build:firefox:mv3`, but the release build intentionally remains MV2 because Firefox uses background scripts/event pages rather than extension service workers.
+
 ## Local development
 
 Requirements: Node.js 24+ and npm 11+.

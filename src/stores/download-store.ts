@@ -1,4 +1,5 @@
-﻿import { create } from 'zustand';
+import { create } from 'zustand';
+import { browser } from 'wxt/browser';
 import { sendMessage } from '@src/core/messaging/client';
 import type { DownloadItem } from '@src/types/domain';
 
@@ -37,3 +38,17 @@ export const useDownloadStore = create<DownloadStore>((set) => ({
     if (!response.ok) throw new Error(response.error);
   },
 }));
+
+export function subscribeToDownloadUpdates(refresh: () => Promise<void>): () => void {
+  const listener = (message: unknown): void => {
+    if (
+      typeof message === 'object' &&
+      message !== null &&
+      'type' in message &&
+      message.type === 'downloads:updated'
+    )
+      void refresh();
+  };
+  browser.runtime.onMessage.addListener(listener);
+  return () => browser.runtime.onMessage.removeListener(listener);
+}

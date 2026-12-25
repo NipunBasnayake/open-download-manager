@@ -1,5 +1,12 @@
 export type DownloadStatus =
-  'queued' | 'starting' | 'downloading' | 'paused' | 'complete' | 'interrupted' | 'cancelled';
+  | 'queued'
+  | 'starting'
+  | 'downloading'
+  | 'paused'
+  | 'complete'
+  | 'interrupted'
+  | 'failed'
+  | 'cancelled';
 
 export type DownloadCategory =
   'documents' | 'images' | 'videos' | 'audio' | 'archives' | 'software' | 'other';

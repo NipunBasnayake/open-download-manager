@@ -1,42 +1,58 @@
-﻿import { browser } from 'wxt/browser';
+import { browser, type Browser } from 'wxt/browser';
 import {
   BrowserDownloadEngine,
   type BrowserDownloadRecord,
 } from '@src/core/download-engine/browser-download-engine';
+import {
+  mergeDownloadEvent,
+  recoverPersistedDownloads,
+} from '@src/core/download-engine/reconciliation';
 import { QueueManager } from '@src/core/queue/queue-manager';
 import { repository } from '@src/core/storage/repository';
-import { retryDownload } from '@src/utils/download-state';
+import { retryDownload, transitionDownload } from '@src/utils/download-state';
 import { validateDownloadUrl } from '@src/utils/url';
-import type { DownloadItem } from '@src/types/domain';
 import type { Message, MessageResponse } from '@src/types/messages';
+
+function isMessage(value: unknown): value is Message {
+  if (typeof value !== 'object' || value === null || !('type' in value)) return false;
+  const type = value.type;
+  return (
+    typeof type === 'string' &&
+    [
+      'downloads:updated',
+      'downloads:list',
+      'downloads:start',
+      'downloads:pause',
+      'downloads:resume',
+      'downloads:cancel',
+      'downloads:retry',
+      'settings:get',
+      'settings:update',
+      'permissions:notifications',
+    ].includes(type)
+  );
+}
+
+function reportBackgroundError(error: unknown): void {
+  console.warn(
+    'Open Download Manager background task failed',
+    error instanceof Error ? error.message : 'Unknown error',
+  );
+}
 
 export default defineBackground(() => {
   const engine = new BrowserDownloadEngine(browser.downloads);
   const queue = new QueueManager(repository, engine);
 
   const broadcast = async (): Promise<void> => {
-    await browser.runtime.sendMessage({ type: 'downloads:updated' }).catch(() => undefined);
+    await browser.runtime.sendMessage({ type: 'downloads:updated' }).catch(reportBackgroundError);
   };
 
   const syncBrowserEvent = async (event: BrowserDownloadRecord): Promise<void> => {
     const normalized = engine.normalize(event);
     const existing = await repository.getByBrowserId(event.id);
-    const speedBytesPerSecond =
-      existing && normalized.receivedBytes > existing.receivedBytes
-        ? ((normalized.receivedBytes - existing.receivedBytes) /
-            Math.max(1, Date.now() - existing.updatedAt)) *
-          1000
-        : undefined;
-    const item: DownloadItem = existing
-      ? {
-          ...existing,
-          ...normalized,
-          id: existing.id,
-          createdAt: existing.createdAt,
-          updatedAt: Date.now(),
-          ...(speedBytesPerSecond !== undefined ? { speedBytesPerSecond } : {}),
-        }
-      : normalized;
+    const item = mergeDownloadEvent(existing, normalized);
+
     await repository.saveDownload(item);
     if (item.status === 'complete' && existing?.status !== 'complete') {
       const settings = await repository.getSettings();
@@ -48,67 +64,118 @@ export default defineBackground(() => {
             message: item.filename,
             iconUrl: browser.runtime.getURL('/icons/icon.svg'),
           })
-          .catch(() => undefined);
+          .catch(reportBackgroundError);
       }
     }
     await queue.onFinished();
     await broadcast();
   };
 
-  browser.downloads.onCreated.addListener((item) => void syncBrowserEvent(item));
-  browser.downloads.onChanged.addListener((delta) => {
-    void (async () => {
-      const existing = await repository.getByBrowserId(delta.id);
-      if (!existing) return;
-      const next = await browser.downloads.search({ id: delta.id });
-      if (next[0]) await syncBrowserEvent(next[0]);
-    })();
-  });
+  const reconcilePersistedDownloads = async (): Promise<void> => {
+    await recoverPersistedDownloads(repository, engine);
+    await queue.process();
+    await broadcast();
+  };
 
-  browser.runtime.onInstalled.addListener(() => {
-    void repository.getSettings();
-    void browser.contextMenus.removeAll().then(() =>
-      browser.contextMenus.create({
-        id: 'download-with-odm',
-        title: 'Download with Open Download Manager',
-        contexts: ['link'],
-      }),
-    );
+  const ensureContextMenu = async (): Promise<void> => {
+    await browser.contextMenus.removeAll();
+    browser.contextMenus.create({
+      id: 'download-with-odm',
+      title: 'Download with Open Download Manager',
+      contexts: ['link'],
+    });
+  };
+
+  // Register listeners before asynchronous recovery so MV3 worker wake-ups cannot miss events.
+  browser.downloads.onCreated.addListener(
+    (item) => void syncBrowserEvent(item).catch(reportBackgroundError),
+  );
+  browser.downloads.onChanged.addListener((delta) => {
+    void browser.downloads
+      .search({ id: delta.id })
+      .then((items) => {
+        if (items[0]) return syncBrowserEvent(items[0]);
+        return undefined;
+      })
+      .catch(reportBackgroundError);
   });
-  browser.runtime.onStartup.addListener(() => void queue.process());
+  browser.runtime.onInstalled.addListener(() => {
+    void repository.getSettings().catch(reportBackgroundError);
+    void ensureContextMenu().catch(reportBackgroundError);
+  });
+  browser.runtime.onStartup.addListener(
+    () => void reconcilePersistedDownloads().catch(reportBackgroundError),
+  );
   browser.contextMenus.onClicked.addListener((info) => {
-    if (info.menuItemId === 'download-with-odm' && info.linkUrl) void queue.enqueue(info.linkUrl);
+    if (info.menuItemId !== 'download-with-odm' || !info.linkUrl) return;
+    void queue.enqueue(info.linkUrl).then(broadcast).catch(reportBackgroundError);
   });
   browser.action.onClicked.addListener(
-    () => void browser.tabs.create({ url: browser.runtime.getURL('/manager.html') }),
+    () =>
+      void browser.tabs
+        .create({ url: browser.runtime.getURL('/manager.html') })
+        .catch(reportBackgroundError),
   );
-
-  // The WebExtensions runtime listener intentionally returns a promise response.
+  const handleRuntimeMessage = (
+    message: unknown,
+    sender: Browser.runtime.MessageSender,
+  ): Promise<MessageResponse> => {
+    if (sender.id !== undefined && sender.id !== browser.runtime.id)
+      return Promise.resolve({ ok: false, error: 'Untrusted message sender.' });
+    if (!isMessage(message)) return Promise.resolve({ ok: false, error: 'Invalid message.' });
+    return handleMessage(message);
+  };
+  // WebExtensions supports promise responses from runtime message listeners.
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  browser.runtime.onMessage.addListener((message: Message): Promise<MessageResponse> =>
-    handleMessage(message),
-  );
+  browser.runtime.onMessage.addListener(handleRuntimeMessage);
+
+  void reconcilePersistedDownloads().catch(reportBackgroundError);
+  void ensureContextMenu().catch(reportBackgroundError);
 
   async function handleMessage(message: Message): Promise<MessageResponse> {
     try {
       switch (message.type) {
+        case 'downloads:updated':
+          return { ok: true };
         case 'downloads:list':
           return { ok: true, downloads: await repository.listDownloads() };
-        case 'downloads:start': {
+        case 'downloads:start':
           validateDownloadUrl(message.options.url);
-          const item = await queue.enqueue(message.options.url, message.options.filename);
+          await queue.enqueue(message.options.url, message.options.filename);
           await broadcast();
-          return { ok: true, item };
-        }
-        case 'downloads:pause':
+          return { ok: true };
+        case 'downloads:pause': {
+          const item = await repository.getDownload(message.id);
+          if (!item) return { ok: false, error: 'Download not found.' };
           await engine.pause(message.id);
+          await repository.saveDownload(transitionDownload(item, 'paused'));
+          await broadcast();
           return { ok: true };
-        case 'downloads:resume':
+        }
+        case 'downloads:resume': {
+          const item = await repository.getDownload(message.id);
+          if (!item) return { ok: false, error: 'Download not found.' };
           await engine.resume(message.id);
+          await repository.saveDownload(transitionDownload(item, 'downloading'));
+          await queue.process();
+          await broadcast();
           return { ok: true };
-        case 'downloads:cancel':
-          await engine.cancel(message.id);
+        }
+        case 'downloads:cancel': {
+          const item = await repository.getDownload(message.id);
+          if (!item) return { ok: false, error: 'Download not found.' };
+          if (item.status === 'queued') {
+            await repository.saveDownload(transitionDownload(item, 'cancelled'));
+            await repository.removeQueueItem(item.id);
+          } else {
+            await engine.cancel(message.id);
+            if (item.status !== 'complete' && item.status !== 'cancelled')
+              await repository.saveDownload(transitionDownload(item, 'cancelled'));
+          }
+          await queue.process();
+          await broadcast();
           return { ok: true };
+        }
         case 'downloads:retry': {
           const item = await repository.getDownload(message.id);
           if (!item) return { ok: false, error: 'Download not found.' };
@@ -121,6 +188,7 @@ export default defineBackground(() => {
             attempts: 0,
           });
           await queue.process();
+          await broadcast();
           return { ok: true };
         }
         case 'settings:get':
@@ -128,6 +196,7 @@ export default defineBackground(() => {
         case 'settings:update': {
           const settings = await repository.updateSettings(message.settings);
           await queue.process();
+          await broadcast();
           return { ok: true, settings };
         }
         case 'permissions:notifications': {

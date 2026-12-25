@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
-    "build:firefox": "wxt build -b firefox",
+    "build:firefox": "wxt build -b firefox --mv2",
+    "build:firefox:mv3": "wxt build -b firefox --mv3",
     "build:chrome": "wxt build -b chrome",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

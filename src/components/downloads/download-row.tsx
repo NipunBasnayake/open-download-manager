@@ -1,4 +1,4 @@
-﻿import {
+import {
   Archive,
   File,
   FileAudio,
@@ -32,21 +32,27 @@ const statusLabels: Record<DownloadItem['status'], string> = {
   paused: 'Paused',
   complete: 'Completed',
   interrupted: 'Interrupted',
+  failed: 'Failed',
   cancelled: 'Cancelled',
 };
 
 function formatBytes(bytes?: number): string {
-  if (bytes === undefined || bytes === 0) return 'â€”';
+  if (bytes === undefined || bytes === 0) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 function formatTime(timestamp?: number): string {
-  if (!timestamp) return 'â€”';
+  if (!timestamp) return '—';
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
     timestamp,
   );
+}
+
+function formatSpeed(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  return `${formatBytes(bytes)}/s`;
 }
 
 export function DownloadRow({
@@ -58,6 +64,8 @@ export function DownloadRow({
 }) {
   const Icon = categoryIcons[item.category];
   const isActive = ['starting', 'downloading', 'paused'].includes(item.status);
+  const canCancel = ['queued', 'starting', 'downloading', 'paused'].includes(item.status);
+  const speed = formatSpeed(item.speedBytesPerSecond);
   return (
     <article className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-start gap-3">
@@ -77,7 +85,7 @@ export function DownloadRow({
                 'shrink-0 rounded-full px-2 py-1 text-[11px] font-medium',
                 item.status === 'complete'
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : item.status === 'interrupted'
+                  : ['interrupted', 'failed'].includes(item.status)
                     ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
               )}
@@ -89,7 +97,7 @@ export function DownloadRow({
             <div className="mb-1 flex justify-between text-xs text-slate-500">
               <span>
                 {item.error?.message ??
-                  `${formatBytes(item.receivedBytes)}${item.totalBytes ? ` of ${formatBytes(item.totalBytes)}` : ''}`}
+                  `${formatBytes(item.receivedBytes)}${item.totalBytes ? ` of ${formatBytes(item.totalBytes)}` : ''}${speed ? ` · ${speed}` : ''}`}
               </span>
               <span>{item.progress > 0 ? `${Math.round(item.progress)}%` : ''}</span>
             </div>
@@ -97,7 +105,7 @@ export function DownloadRow({
               <div
                 className={cn(
                   'h-full rounded-full bg-cyan-500 transition-all',
-                  item.status === 'interrupted' && 'bg-rose-500',
+                  ['interrupted', 'failed'].includes(item.status) && 'bg-rose-500',
                 )}
                 style={{ width: `${item.progress}%` }}
               />
@@ -124,7 +132,7 @@ export function DownloadRow({
                   <Play size={14} />
                 </Button>
               )}
-              {['interrupted', 'cancelled'].includes(item.status) && (
+              {['interrupted', 'failed', 'cancelled'].includes(item.status) && (
                 <Button
                   aria-label="Retry download"
                   className="h-7 w-7 p-0 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -133,7 +141,7 @@ export function DownloadRow({
                   <RotateCcw size={14} />
                 </Button>
               )}
-              {isActive && (
+              {canCancel && (
                 <Button
                   aria-label="Cancel download"
                   className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
