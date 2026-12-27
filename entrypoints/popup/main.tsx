@@ -1,6 +1,6 @@
 ﻿/* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Download, ExternalLink, Link as LinkIcon } from 'lucide-react';
+import { ArrowUpRight, Download, ExternalLink, Link as LinkIcon, Video } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '@src/components/ui/button';
 import { Input } from '@src/components/ui/input';
@@ -93,6 +93,13 @@ function Popup() {
           <p className="py-7 text-center text-sm text-slate-500">No downloads yet</p>
         )}
       </div>
+      <a
+        href="manager.html?view=media"
+        className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 py-2 text-xs font-medium text-cyan-700 hover:border-cyan-300 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-300"
+      >
+        <Video size={14} />
+        Open media workspace
+      </a>
       <a
         href="manager.html"
         className="mt-3 flex items-center justify-center rounded-lg border border-slate-200 bg-white py-2 text-xs font-medium text-slate-600 hover:border-cyan-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"

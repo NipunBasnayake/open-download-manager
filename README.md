@@ -16,6 +16,7 @@ Open Download Manager is a free, open-source, privacy-first browser download man
 - Pause, resume, cancel, retry, search, and status filters where the browser supports them.
 - Compact popup, full manager dashboard, settings page, and link context-menu action.
 - MIME-aware file categories for documents, images, video, audio, archives, software, and other files.
+- Media workspace for supported direct video, audio, and image URLs, plus local creator-original imports.
 - Light/dark/system theme setting and optional completion-notification permission.
 
 ## Screenshots
@@ -60,6 +61,10 @@ npm run build:firefox
 WXT entrypoints live in `entrypoints/`: the background worker owns browser events, the popup and manager are React pages, and options is the settings page. Reusable UI is in `src/components/`; domain models and typed message contracts are in `src/types/`; browser APIs are isolated behind `src/core/download-engine/`; queue and persistence live in `src/core/queue/` and `src/core/storage/`.
 
 The initial engine deliberately delegates transfer work to the browser Downloads API. It does not claim segmented acceleration or guaranteed resume support when a remote server or browser cannot provide it.
+
+## Media downloads
+
+See [docs/features/media-downloads.md](docs/features/media-downloads.md) for supported formats, provider behavior, creator-original imports, and platform restrictions. Platform pages are not scraped and DRM, paywall, authentication, and watermark-removal bypasses are not supported.
 
 ## Roadmap
 

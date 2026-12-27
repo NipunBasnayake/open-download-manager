@@ -1,5 +1,10 @@
 import { DEFAULT_SETTINGS } from '@src/constants';
-import type { DownloadItem, DownloadQueueItem, DownloadSettings } from '@src/types/domain';
+import type {
+  DownloadItem,
+  DownloadQueueItem,
+  DownloadSettings,
+  OriginalMediaItem,
+} from '@src/types/domain';
 import { db, type DownloadDatabase } from './db';
 import { sanitizeDownload, sanitizeQueueItem, sanitizeSettings } from './validation';
 
@@ -83,6 +88,28 @@ export class DownloadRepository {
         await this.database.queue.delete(queuedId);
       },
     );
+  }
+
+  async listOriginalMedia(): Promise<OriginalMediaItem[]> {
+    return this.database.originalMedia.orderBy('createdAt').reverse().toArray();
+  }
+
+  async saveOriginalMedia(item: OriginalMediaItem): Promise<void> {
+    if (
+      !item.id ||
+      !item.filename ||
+      !item.mimeType ||
+      !Number.isFinite(item.size) ||
+      !['images', 'videos', 'audio'].includes(item.category) ||
+      !(item.blob instanceof Blob) ||
+      item.blob.size !== item.size
+    )
+      throw new Error('Invalid original media record.');
+    await this.database.originalMedia.put(item);
+  }
+
+  async removeOriginalMedia(id: string): Promise<void> {
+    await this.database.originalMedia.delete(id);
   }
 }
 

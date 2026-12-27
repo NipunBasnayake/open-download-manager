@@ -4,6 +4,7 @@ import type {
   DownloadQueueItem,
   DownloadSettings,
   DownloadStatus,
+  MediaDownloadInfo,
 } from '@src/types/domain';
 
 const statuses: DownloadStatus[] = [
@@ -42,6 +43,30 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+function sanitizeMedia(value: unknown): MediaDownloadInfo | undefined {
+  if (!isRecord(value)) return undefined;
+  const kinds = ['video', 'audio', 'image'] as const;
+  const sources = ['direct', 'html5-media', 'authorized-original'] as const;
+  if (
+    !kinds.includes(value.kind as (typeof kinds)[number]) ||
+    typeof value.format !== 'string' ||
+    typeof value.providerId !== 'string' ||
+    !sources.includes(value.sourceKind as (typeof sources)[number])
+  )
+    return undefined;
+  const mimeType = optionalString(value.mimeType);
+  const size = optionalNumber(value.size);
+  return {
+    kind: value.kind as MediaDownloadInfo['kind'],
+    format: value.format,
+    providerId: value.providerId,
+    sourceKind: value.sourceKind as MediaDownloadInfo['sourceKind'],
+    authorized: value.authorized === true,
+    ...(mimeType ? { mimeType } : {}),
+    ...(size !== undefined ? { size } : {}),
+  };
+}
+
 export function sanitizeDownload(value: unknown): DownloadItem | undefined {
   if (
     !isRecord(value) ||
@@ -66,6 +91,7 @@ export function sanitizeDownload(value: unknown): DownloadItem | undefined {
           retryable: value.error.retryable === true,
         }
       : undefined;
+  const media = sanitizeMedia(value.media);
   return {
     id: value.id,
     browserDownloadId: optionalNumber(value.browserDownloadId),
@@ -83,12 +109,14 @@ export function sanitizeDownload(value: unknown): DownloadItem | undefined {
     createdAt: finiteNumber(value.createdAt, Date.now()),
     updatedAt: finiteNumber(value.updatedAt, Date.now()),
     ...(error ? { error } : {}),
+    ...(media ? { media } : {}),
   };
 }
 
 export function sanitizeQueueItem(value: unknown): DownloadQueueItem | undefined {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.url !== 'string')
     return undefined;
+  const media = sanitizeMedia(value.media);
   return {
     id: value.id,
     url: value.url,
@@ -96,6 +124,7 @@ export function sanitizeQueueItem(value: unknown): DownloadQueueItem | undefined
     createdAt: finiteNumber(value.createdAt, Date.now()),
     attempts: Math.max(0, Math.floor(finiteNumber(value.attempts))),
     nextAttemptAt: optionalNumber(value.nextAttemptAt),
+    ...(media ? { media } : {}),
   };
 }
 

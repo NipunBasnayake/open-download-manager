@@ -11,6 +11,7 @@ import { QueueManager } from '@src/core/queue/queue-manager';
 import { repository } from '@src/core/storage/repository';
 import { retryDownload, transitionDownload } from '@src/utils/download-state';
 import { validateDownloadUrl } from '@src/utils/url';
+import { MediaDownloadService } from '@src/core/media-engine/media-download-service';
 import type { Message, MessageResponse } from '@src/types/messages';
 
 function isMessage(value: unknown): value is Message {
@@ -43,6 +44,7 @@ function reportBackgroundError(error: unknown): void {
 export default defineBackground(() => {
   const engine = new BrowserDownloadEngine(browser.downloads);
   const queue = new QueueManager(repository, engine);
+  const mediaService = new MediaDownloadService(queue, repository);
 
   const broadcast = async (): Promise<void> => {
     await browser.runtime.sendMessage({ type: 'downloads:updated' }).catch(reportBackgroundError);
@@ -108,7 +110,22 @@ export default defineBackground(() => {
   );
   browser.contextMenus.onClicked.addListener((info) => {
     if (info.menuItemId !== 'download-with-odm' || !info.linkUrl) return;
-    void queue.enqueue(info.linkUrl).then(broadcast).catch(reportBackgroundError);
+    void (async () => {
+      const mediaDetection = mediaService.inspect({
+        url: info.linkUrl!,
+        authorization: 'user-authorized',
+      });
+      if (mediaDetection.status === 'platform-instructions') {
+        reportBackgroundError(new Error(mediaDetection.instructions ?? mediaDetection.message));
+        return;
+      }
+      if (mediaDetection.status === 'supported') {
+        await mediaService.enqueue({ url: info.linkUrl!, authorization: 'user-authorized' });
+      } else {
+        await queue.enqueue(info.linkUrl!);
+      }
+      await broadcast();
+    })().catch(reportBackgroundError);
   });
   browser.action.onClicked.addListener(
     () =>
@@ -141,7 +158,21 @@ export default defineBackground(() => {
           return { ok: true, downloads: await repository.listDownloads() };
         case 'downloads:start':
           validateDownloadUrl(message.options.url);
-          await queue.enqueue(message.options.url, message.options.filename);
+          if (message.options.media) {
+            await mediaService.enqueue(
+              {
+                url: message.options.url,
+                sourceKind: message.options.media.sourceKind,
+                authorization:
+                  message.options.media.sourceKind === 'authorized-original'
+                    ? 'creator-owned'
+                    : 'user-authorized',
+              },
+              message.options.filename,
+            );
+          } else {
+            await queue.enqueue(message.options.url, message.options.filename);
+          }
           await broadcast();
           return { ok: true };
         case 'downloads:pause': {

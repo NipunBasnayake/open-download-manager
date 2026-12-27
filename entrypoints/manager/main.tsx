@@ -6,6 +6,7 @@ import { AppShell } from '@src/components/layout/app-shell';
 import { Button } from '@src/components/ui/button';
 import { Input } from '@src/components/ui/input';
 import { DownloadRow } from '@src/components/downloads/download-row';
+import { MediaWorkspace } from '@src/components/media/media-workspace';
 import { subscribeToDownloadUpdates, useDownloadStore } from '@src/stores/download-store';
 import { sendMessage } from '@src/core/messaging/client';
 import { applyTheme } from '@src/utils/theme';
@@ -24,6 +25,7 @@ function Manager() {
   const { downloads, loading, error, refresh, start, action } = useDownloadStore();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(new URLSearchParams(location.search).get('filter') ?? 'all');
+  const mediaView = new URLSearchParams(location.search).get('view') === 'media';
   const [url, setUrl] = useState('');
   useEffect(() => {
     void refresh();
@@ -48,6 +50,12 @@ function Manager() {
       ),
     [downloads, filter, query],
   );
+  if (mediaView)
+    return (
+      <AppShell>
+        <MediaWorkspace />
+      </AppShell>
+    );
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!url.trim()) return;

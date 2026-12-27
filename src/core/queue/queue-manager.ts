@@ -2,7 +2,12 @@
 import { validateDownloadUrl } from '@src/utils/url';
 import { transitionDownload } from '@src/utils/download-state';
 import type { DownloadEngine } from '@src/core/download-engine/types';
-import type { DownloadItem, DownloadQueueItem, DownloadSettings } from '@src/types/domain';
+import type {
+  DownloadItem,
+  DownloadQueueItem,
+  DownloadSettings,
+  MediaDownloadInfo,
+} from '@src/types/domain';
 import type { DownloadRepository } from '@src/core/storage/repository';
 
 export class QueueManager {
@@ -14,7 +19,7 @@ export class QueueManager {
     private readonly engine: DownloadEngine,
   ) {}
 
-  async enqueue(url: string, filename?: string): Promise<DownloadItem> {
+  async enqueue(url: string, filename?: string, media?: MediaDownloadInfo): Promise<DownloadItem> {
     const validatedUrl = validateDownloadUrl(url).toString();
     const now = Date.now();
     const item: DownloadItem = {
@@ -27,6 +32,7 @@ export class QueueManager {
       progress: 0,
       createdAt: now,
       updatedAt: now,
+      ...(media ? { media } : {}),
     };
     const queueItem: DownloadQueueItem = {
       id: item.id,
@@ -34,6 +40,7 @@ export class QueueManager {
       filename,
       createdAt: now,
       attempts: 0,
+      ...(media ? { media } : {}),
     };
     await this.repo.saveDownload(item);
     await this.repo.saveQueueItem(queueItem);
@@ -78,6 +85,7 @@ export class QueueManager {
       const result = await this.engine.start({
         url: queueItem.url,
         filename: queueItem.filename,
+        media: queueItem.media,
         saveAs: settings.defaultDownloadBehavior === 'ask',
       });
       await this.repo.replaceQueuedWithStarted(item.id, result.item);

@@ -20,6 +20,7 @@ export function mergeDownloadEvent(
     id: existing.id,
     createdAt: existing.createdAt,
     updatedAt: now,
+    ...(existing.media && !normalized.media ? { media: existing.media } : {}),
     ...(speedBytesPerSecond !== undefined ? { speedBytesPerSecond } : {}),
   };
   return ['complete', 'cancelled'].includes(existing.status) && candidate.status !== existing.status
@@ -36,7 +37,12 @@ export async function recoverPersistedDownloads(
     if (!['starting', 'downloading', 'paused'].includes(item.status)) continue;
     const actual = await engine.get(item.id);
     if (actual) {
-      await repository.saveDownload({ ...actual, id: item.id, createdAt: item.createdAt });
+      await repository.saveDownload({
+        ...actual,
+        id: item.id,
+        createdAt: item.createdAt,
+        ...(item.media && !actual.media ? { media: item.media } : {}),
+      });
     } else {
       await repository.saveDownload({
         ...item,

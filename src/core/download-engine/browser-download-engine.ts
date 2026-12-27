@@ -48,6 +48,7 @@ export class BrowserDownloadEngine implements DownloadEngine {
       progress: 0,
       createdAt: now,
       updatedAt: now,
+      ...(options.media ? { media: options.media } : {}),
     };
     return { browserDownloadId, item };
   }
