@@ -8,6 +8,10 @@ export type Message =
   | { type: 'downloads:resume'; id: string }
   | { type: 'downloads:cancel'; id: string }
   | { type: 'downloads:retry'; id: string }
+  | { type: 'downloads:delete'; id: string }
+  | { type: 'downloads:delete-completed' }
+  | { type: 'downloads:open'; id: string }
+  | { type: 'downloads:show'; id: string }
   | { type: 'settings:get' }
   | { type: 'settings:update'; settings: Partial<Omit<DownloadSettings, 'id' | 'updatedAt'>> }
   | { type: 'permissions:notifications' };

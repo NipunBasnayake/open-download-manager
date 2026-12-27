@@ -1,6 +1,27 @@
-﻿import { Download, FolderClock, LayoutDashboard, Settings, SlidersHorizontal } from 'lucide-react';
+import {
+  Archive,
+  Download,
+  FileImage,
+  FileText,
+  FolderClock,
+  LayoutDashboard,
+  Music,
+  PackageOpen,
+  Settings,
+  Video,
+} from 'lucide-react';
 import { Link } from '@src/components/layout/link';
-import { Video } from 'lucide-react';
+import { BRAND_LOGO_PATH } from '@src/constants';
+
+const categories = [
+  ['Compressed', 'category:archives', Archive],
+  ['Documents', 'category:documents', FileText],
+  ['Music', 'category:audio', Music],
+  ['Video', 'category:videos', Video],
+  ['Programs', 'category:software', PackageOpen],
+  ['Images', 'category:images', FileImage],
+  ['Other', 'category:other', FolderClock],
+] as const;
 
 export function AppShell({
   children,
@@ -10,42 +31,52 @@ export function AppShell({
   compact?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <aside
-        className={
-          compact
-            ? 'hidden'
-            : 'fixed inset-y-0 left-0 hidden w-60 border-r border-slate-200 bg-white px-4 py-5 dark:border-slate-800 dark:bg-slate-950 lg:block'
-        }
-      >
-        <div className="flex items-center gap-2 px-2">
-          <div className="rounded-lg bg-cyan-500 p-2 text-white">
-            <Download size={17} />
+    <div className="odm-app-shell">
+      {!compact && (
+        <aside className="odm-sidebar">
+          <div className="odm-brand">
+            <span className="odm-brand-mark">
+              <img src={BRAND_LOGO_PATH} alt="" />
+            </span>
+            <span>Open Download Manager</span>
           </div>
-          <span className="font-semibold tracking-tight">Open Download Manager</span>
-        </div>
-        <nav className="mt-9 space-y-1">
-          <Link href="manager.html" icon={<LayoutDashboard size={16} />}>
-            Overview
-          </Link>
-          <Link href="manager.html?filter=active" icon={<SlidersHorizontal size={16} />}>
-            Active
-          </Link>
-          <Link href="manager.html?filter=complete" icon={<FolderClock size={16} />}>
-            History
-          </Link>
-          <Link href="manager.html?view=media" icon={<Video size={16} />}>
-            Media workspace
-          </Link>
-          <Link href="options.html" icon={<Settings size={16} />}>
-            Settings
-          </Link>
-        </nav>
-        <div className="absolute bottom-5 left-6 right-6 text-xs text-slate-400">
-          Local-first Â· MIT licensed
-        </div>
-      </aside>
-      <main className={compact ? '' : 'lg:pl-60'}>{children}</main>
+          <nav className="odm-sidebar-nav" aria-label="Download views">
+            <p className="odm-sidebar-label">Library</p>
+            <Link href="manager.html" icon={<LayoutDashboard size={15} />}>
+              All Downloads
+            </Link>
+            <Link href="manager.html?filter=active" icon={<Download size={15} />}>
+              In Progress
+            </Link>
+            <Link href="manager.html?filter=queued" icon={<FolderClock size={15} />}>
+              Queued
+            </Link>
+            <Link href="manager.html?filter=complete" icon={<FolderClock size={15} />}>
+              Completed
+            </Link>
+            <Link href="manager.html?filter=interrupted" icon={<PackageOpen size={15} />}>
+              Failed
+            </Link>
+            <p className="odm-sidebar-label odm-sidebar-label-spaced">Categories</p>
+            {categories.map(([label, filter, Icon]) => (
+              <Link key={filter} href={`manager.html?filter=${filter}`} icon={<Icon size={15} />}>
+                {label}
+              </Link>
+            ))}
+            <p className="odm-sidebar-label odm-sidebar-label-spaced">Workspace</p>
+            <Link href="manager.html?view=media" icon={<Video size={15} />}>
+              Media &amp; originals
+            </Link>
+          </nav>
+          <div className="odm-sidebar-footer">
+            <Link href="options.html" icon={<Settings size={15} />}>
+              Options
+            </Link>
+            <span>Local-first · MIT licensed</span>
+          </div>
+        </aside>
+      )}
+      <main className={compact ? 'odm-main odm-main-compact' : 'odm-main'}>{children}</main>
     </div>
   );
 }
