@@ -1,6 +1,7 @@
 import type { DownloadItem, DownloadOptions, DownloadSettings } from './domain';
 
 export type Message =
+  | { type: 'downloads:updated' }
   | { type: 'downloads:list' }
   | { type: 'downloads:start'; options: DownloadOptions }
   | { type: 'downloads:pause'; id: string }

@@ -1,5 +1,6 @@
 ﻿import { Download, FolderClock, LayoutDashboard, Settings, SlidersHorizontal } from 'lucide-react';
 import { Link } from '@src/components/layout/link';
+import { Video } from 'lucide-react';
 
 export function AppShell({
   children,
@@ -32,6 +33,9 @@ export function AppShell({
           </Link>
           <Link href="manager.html?filter=complete" icon={<FolderClock size={16} />}>
             History
+          </Link>
+          <Link href="manager.html?view=media" icon={<Video size={16} />}>
+            Media workspace
           </Link>
           <Link href="options.html" icon={<Settings size={16} />}>
             Settings

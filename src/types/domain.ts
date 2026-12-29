@@ -1,8 +1,28 @@
 export type DownloadStatus =
-  'queued' | 'starting' | 'downloading' | 'paused' | 'complete' | 'interrupted' | 'cancelled';
+  | 'queued'
+  | 'starting'
+  | 'downloading'
+  | 'paused'
+  | 'complete'
+  | 'interrupted'
+  | 'failed'
+  | 'cancelled';
 
 export type DownloadCategory =
   'documents' | 'images' | 'videos' | 'audio' | 'archives' | 'software' | 'other';
+
+export type MediaKind = 'video' | 'audio' | 'image';
+export type MediaSourceKind = 'direct' | 'html5-media' | 'authorized-original';
+
+export interface MediaDownloadInfo {
+  kind: MediaKind;
+  format: string;
+  mimeType?: string;
+  providerId: string;
+  sourceKind: MediaSourceKind;
+  authorized: boolean;
+  size?: number;
+}
 
 export interface DownloadError {
   code: string;
@@ -28,6 +48,7 @@ export interface DownloadItem {
   createdAt: number;
   updatedAt: number;
   error?: DownloadError;
+  media?: MediaDownloadInfo;
 }
 
 export interface DownloadQueueItem {
@@ -37,6 +58,7 @@ export interface DownloadQueueItem {
   createdAt: number;
   attempts: number;
   nextAttemptAt?: number;
+  media?: MediaDownloadInfo;
 }
 
 export interface DownloadSettings {
@@ -66,9 +88,21 @@ export interface DownloadOptions {
   url: string;
   filename?: string;
   saveAs?: boolean;
+  media?: MediaDownloadInfo;
 }
 
 export interface DownloadResult {
   browserDownloadId: number;
   item: DownloadItem;
+}
+
+export interface OriginalMediaItem {
+  id: string;
+  filename: string;
+  mimeType: string;
+  category: Extract<DownloadCategory, 'images' | 'videos' | 'audio'>;
+  size: number;
+  createdAt: number;
+  lastModified?: number;
+  blob: Blob;
 }
