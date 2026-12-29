@@ -96,7 +96,7 @@ export function MediaWorkspace() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-7 sm:px-8">
       <header className="border-b border-slate-200 pb-6 dark:border-slate-800">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-cyan-600">
+        <p className="odm-brand-eyebrow text-xs font-medium uppercase tracking-[0.18em]">
           Media workspace
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Authorized media downloads</h1>
@@ -157,9 +157,9 @@ export function MediaWorkspace() {
           <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-900">
             <div className="flex items-start gap-2">
               {detection.status === 'supported' ? (
-                <CheckCircle2 className="text-emerald-500" size={18} />
+                <CheckCircle2 className="odm-success-icon" size={18} />
               ) : (
-                <Info className="text-cyan-500" size={18} />
+                <Info className="odm-brand-icon" size={18} />
               )}
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{detection.message}</p>
@@ -179,7 +179,7 @@ export function MediaWorkspace() {
                   <Button
                     type="button"
                     onClick={() => void download()}
-                    className="mt-3 bg-cyan-500 text-white hover:bg-cyan-600"
+                    className="odm-primary-button mt-3"
                   >
                     Download authorized media
                   </Button>
@@ -190,7 +190,7 @@ export function MediaWorkspace() {
         )}
       </section>
 
-      <section className="mt-6 rounded-xl border border-cyan-200 bg-cyan-50/60 p-5 dark:border-cyan-900 dark:bg-cyan-950/20">
+      <section className="odm-brand-panel mt-6 rounded-xl border p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">Creator originals</h2>
@@ -199,7 +199,7 @@ export function MediaWorkspace() {
               processing is performed.
             </p>
           </div>
-          <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-cyan-500 px-3 py-2 text-sm font-medium text-white hover:bg-cyan-600">
+          <label className="odm-primary-button inline-flex cursor-pointer items-center justify-center gap-2 px-3 py-2 text-sm font-medium">
             <Upload size={16} /> Import original
             <input
               type="file"
@@ -216,7 +216,7 @@ export function MediaWorkspace() {
                 key={item.id}
                 className="flex items-center gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-950"
               >
-                <span className="text-cyan-600">
+                <span className="odm-brand-icon">
                   <OriginalIcon category={item.category} />
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium">{item.filename}</span>

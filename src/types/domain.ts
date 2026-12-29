@@ -66,7 +66,7 @@ export interface DownloadSettings {
   maxConcurrentDownloads: number;
   defaultDownloadBehavior: 'ask' | 'automatic';
   notificationsEnabled: boolean;
-  theme: 'system' | 'light' | 'dark';
+  theme: 'classic' | 'system' | 'light' | 'dark';
   updatedAt: number;
 }
 

@@ -2,14 +2,19 @@ import { create } from 'zustand';
 import { browser } from 'wxt/browser';
 import { sendMessage } from '@src/core/messaging/client';
 import type { DownloadItem, MediaDownloadInfo } from '@src/types/domain';
+import type { Message } from '@src/types/messages';
+
+export type DownloadAction = 'pause' | 'resume' | 'cancel' | 'retry' | 'delete' | 'open' | 'show';
+type StartMetadata = string | MediaDownloadInfo;
 
 interface DownloadStore {
   downloads: DownloadItem[];
   loading: boolean;
   error?: string;
   refresh: () => Promise<void>;
-  start: (url: string, media?: MediaDownloadInfo) => Promise<void>;
-  action: (type: 'pause' | 'resume' | 'cancel' | 'retry', id: string) => Promise<void>;
+  start: (url: string, metadata?: StartMetadata) => Promise<void>;
+  action: (type: DownloadAction, id: string) => Promise<void>;
+  deleteCompleted: () => Promise<void>;
 }
 
 export const useDownloadStore = create<DownloadStore>((set) => ({
@@ -23,18 +28,39 @@ export const useDownloadStore = create<DownloadStore>((set) => ({
     if (response.ok) set({ downloads: response.downloads, loading: false });
     else set({ error: response.error, loading: false });
   },
-  start: async (url, media) => {
+  start: async (url, metadata) => {
+    const options =
+      typeof metadata === 'string'
+        ? { url, filename: metadata }
+        : { url, ...(metadata ? { media: metadata } : {}) };
     const response = await sendMessage<{ ok: true } | { ok: false; error: string }>({
       type: 'downloads:start',
-      options: { url, ...(media ? { media } : {}) },
+      options,
     });
     if (!response.ok) throw new Error(response.error);
   },
   action: async (type, id) => {
+    const message: Message =
+      type === 'pause'
+        ? { type: 'downloads:pause', id }
+        : type === 'resume'
+          ? { type: 'downloads:resume', id }
+          : type === 'cancel'
+            ? { type: 'downloads:cancel', id }
+            : type === 'retry'
+              ? { type: 'downloads:retry', id }
+              : type === 'delete'
+                ? { type: 'downloads:delete', id }
+                : type === 'open'
+                  ? { type: 'downloads:open', id }
+                  : { type: 'downloads:show', id };
+    const response = await sendMessage<{ ok: true } | { ok: false; error: string }>(message);
+    if (!response.ok) throw new Error(response.error);
+  },
+  deleteCompleted: async () => {
     const response = await sendMessage<{ ok: true } | { ok: false; error: string }>({
-      type: `downloads:${type}`,
-      id,
-    } as never);
+      type: 'downloads:delete-completed',
+    });
     if (!response.ok) throw new Error(response.error);
   },
 }));

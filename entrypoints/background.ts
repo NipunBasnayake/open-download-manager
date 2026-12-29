@@ -27,6 +27,10 @@ function isMessage(value: unknown): value is Message {
       'downloads:resume',
       'downloads:cancel',
       'downloads:retry',
+      'downloads:delete',
+      'downloads:delete-completed',
+      'downloads:open',
+      'downloads:show',
       'settings:get',
       'settings:update',
       'permissions:notifications',
@@ -217,9 +221,46 @@ export default defineBackground(() => {
             filename: item.filename,
             createdAt: Date.now(),
             attempts: 0,
+            ...(item.media ? { media: item.media } : {}),
           });
           await queue.process();
           await broadcast();
+          return { ok: true };
+        }
+        case 'downloads:delete': {
+          const item = await repository.getDownload(message.id);
+          if (!item) return { ok: false, error: 'Download not found.' };
+          if (item.browserDownloadId !== undefined)
+            await browser.downloads.erase({ id: item.browserDownloadId });
+          await repository.removeDownload(item.id);
+          await repository.removeQueueItem(item.id);
+          await broadcast();
+          return { ok: true };
+        }
+        case 'downloads:delete-completed': {
+          const completed = (await repository.listDownloads()).filter(
+            (item) => item.status === 'complete',
+          );
+          for (const item of completed) {
+            if (item.browserDownloadId !== undefined)
+              await browser.downloads.erase({ id: item.browserDownloadId });
+            await repository.removeDownload(item.id);
+          }
+          await broadcast();
+          return { ok: true };
+        }
+        case 'downloads:open': {
+          const item = await repository.getDownload(message.id);
+          if (item?.browserDownloadId === undefined)
+            return { ok: false, error: 'Download is not ready to open.' };
+          await browser.downloads.open(item.browserDownloadId);
+          return { ok: true };
+        }
+        case 'downloads:show': {
+          const item = await repository.getDownload(message.id);
+          if (item?.browserDownloadId === undefined)
+            return { ok: false, error: 'Download is not ready to show.' };
+          browser.downloads.show(item.browserDownloadId);
           return { ok: true };
         }
         case 'settings:get':

@@ -19,6 +19,18 @@ Open Download Manager is a free, open-source, privacy-first browser download man
 - Media workspace for supported direct video, audio, and image URLs, plus local creator-original imports.
 - Light/dark/system theme setting and optional completion-notification permission.
 
+## Branding and themes
+
+Open Download Manager uses the official logo at
+`public/icons/Open Download Manager Logo.png`. Its primary brand colour is `#1FEA1F` with
+`#000000` logo foreground; derived semantic tokens cover hover, soft-surface, border, focus,
+progress, active-navigation, and success states. The Classic theme is the default, while Light,
+Dark, and System preserve the same brand colours over their respective surfaces.
+
+Browser icons are generated from the original logo at 16, 32, 48, and 128 pixels. The 16px and
+32px derivatives are also used as local favicons. WXT supplies the icon map to Chrome, Edge, and
+Firefox builds without adding permissions or external branding requests.
+
 ## Screenshots
 
 Screenshots will be added as the interface stabilizes. The extension can be previewed locally with the development command below.
